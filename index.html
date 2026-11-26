@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shop Stock Manager</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+
+  <!-- LOGIN SCREEN -->
+  <section id="login-view" class="login-wrap">
+    <div class="login-card">
+      <h1>Shop Inventory</h1>
+      <p class="muted">Sign in with your Admin or Staff account</p>
+
+      <form id="login-form">
+        <label>
+          Email
+          <input type="email" id="login-email" placeholder="admin@myshop.com" required autocomplete="username" />
+        </label>
+        <label>
+          Password
+          <input type="password" id="login-password" placeholder="••••••••" required autocomplete="current-password" />
+        </label>
+        <p id="login-error" class="error-msg hidden"></p>
+        <button type="submit" id="login-btn" class="btn primary full">Sign In</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- MAIN APP -->
+  <section id="app-view" class="hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="brand">Shop Stock</span>
+        <span id="role-badge" class="badge">STAFF</span>
+      </div>
+      <div class="topbar-right">
+        <button id="refresh-btn" class="btn ghost small" title="Refresh data">↻ Refresh</button>
+        <button id="logout-btn" class="btn ghost small">Logout</button>
+      </div>
+    </header>
+
+    <!-- ADMIN CONTROLS (Hidden for Staff) -->
+    <div id="admin-bar" class="admin-bar hidden">
+      <button id="add-item-btn" class="btn primary">+ Add Item</button>
+      <button id="import-excel-btn" class="btn outline">↑ Import Excel</button>
+      <button id="export-excel-btn" class="btn outline">↓ Export Backup</button>
+      <button id="sample-excel-btn" class="btn ghost small">Sample 5-Item Excel</button>
+      <input type="file" id="excel-input" accept=".xlsx,.xls,.csv" class="hidden" />
+    </div>
+
+    <!-- SEARCH & FILTER -->
+    <div class="controls">
+      <input
+        type="search"
+        id="search-input"
+        placeholder="Search model number, category..."
+        autocomplete="off"
+      />
+      <div class="filter-row">
+        <select id="category-filter">
+          <option value="ALL">All Categories</option>
+        </select>
+        <span id="item-count" class="muted small-text">0 items</span>
+      </div>
+    </div>
+
+    <!-- PRODUCT CARDS -->
+    <main id="inventory-grid" class="grid"></main>
+    <p id="empty-state" class="empty-state hidden">No matching items found.</p>
+  </section>
+
+  <!-- ADD / EDIT MODAL (Admin Only) -->
+  <div id="item-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="modal-title">Add Item</h2>
+        <button id="close-modal-btn" class="icon-btn" aria-label="Close">✕</button>
+      </div>
+
+      <form id="item-form" class="modal-body">
+        <input type="hidden" id="edit-id" />
+        <input type="hidden" id="edit-image-path" />
+
+        <!-- PHOTO UPLOAD + COMPRESSION PREVIEW -->
+        <div class="photo-upload-box">
+          <img id="photo-preview" class="photo-preview hidden" alt="Preview" />
+          <label class="btn outline small upload-label">
+            📷 Pick / Click Photo (Auto-Compresses)
+            <input type="file" id="photo-input" accept="image/*" class="hidden" />
+          </label>
+          <span id="compress-info" class="small-text muted"></span>
+        </div>
+
+        <div class="form-grid">
+          <label>
+            Model Number *
+            <input type="text" id="f-model" placeholder="e.g. CH-104" required />
+          </label>
+          <label>
+            Category *
+            <input type="text" id="f-category" placeholder="e.g. Chandeliers" list="category-suggestions" required />
+            <datalist id="category-suggestions">
+              <option value="Chandeliers"></option>
+              <option value="Hanging Lights"></option>
+              <option value="Ceiling Lights"></option>
+              <option value="Wall Lights"></option>
+              <option value="Switch Lights"></option>
+            </datalist>
+          </label>
+        </div>
+
+        <label>
+          Small Variation / Finish Note (helps separate duplicate models)
+          <input type="text" id="f-variant" placeholder="e.g. Gold 8-Arm / Warm White" />
+        </label>
+
+        <div class="section-label">Public Pricing (Visible to Staff)</div>
+        <label>
+          Final Price (₹) *
+          <input type="number" step="0.01" id="f-final-price" placeholder="0" required />
+        </label>
+
+        <div class="section-label private-label">Admin Only (Blocked from Staff)</div>
+        <div class="form-grid">
+          <label>
+            Quote Price (₹)
+            <input type="number" step="0.01" id="f-quote-price" placeholder="0" />
+          </label>
+          <label>
+            Vendor / Party Name
+            <input type="text" id="f-vendor" placeholder="Whose material" />
+          </label>
+          <label>
+            Purchase Price (₹)
+            <input type="number" step="0.01" id="f-purchase-price" placeholder="0" />
+          </label>
+          <label>
+            With 18% GST (₹)
+            <input type="number" step="0.01" id="f-purchase-gst" placeholder="Auto" />
+          </label>
+        </div>
+
+        <div class="section-label private-label">Stock Formula: PO − Sales − Draft = Live Stock</div>
+        <div class="form-grid three-col">
+          <label>
+            Purchase Order
+            <input type="number" id="f-po" value="0" />
+          </label>
+          <label>
+            Sales
+            <input type="number" id="f-sales" value="0" />
+          </label>
+          <label>
+            Draft
+            <input type="number" id="f-draft" value="0" />
+          </label>
+        </div>
+
+        <div class="live-calc-bar">
+          Calculated Live Stock: <strong id="calc-live-stock">0</strong>
+        </div>
+
+        <label>
+          Private Notes
+          <textarea id="f-notes" rows="2" placeholder="Internal notes..."></textarea>
+        </label>
+
+        <div class="modal-actions">
+          <button type="button" id="cancel-modal-btn" class="btn ghost">Cancel</button>
+          <button type="submit" id="save-item-btn" class="btn primary">Save Item</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- FULLSCREEN IMAGE ZOOM -->
+  <div id="lightbox" class="lightbox hidden">
+    <button id="close-lightbox" class="lightbox-close" aria-label="Close">✕</button>
+    <img id="lightbox-img" alt="Zoomed product photo" />
+    <p id="lightbox-caption"></p>
+  </div>
+
+  <!-- TOAST MESSAGE -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="script.js"></script>
+</body>
+</html>
