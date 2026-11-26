@@ -3,7 +3,7 @@
 // (Never paste your Secret / service_role key here!)
 // =========================================================
 const SUPABASE_URL = "https://glfchipqawyzixhiehcr.supabase.co/rest/v1/";
-const SUPABASE_KEY = "sb_secret_umSpu5bqKPoGBF707RVycw_L8ka1ytS";
+const SUPABASE_KEY = "sb_publishable_gdfNROGcUdLIDBrR2HTowA_TJB-7dt5";
 
 const BUCKET_NAME = "product-images";
 
