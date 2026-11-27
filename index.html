@@ -188,6 +188,34 @@
   <!-- TOAST MESSAGE -->
   <div id="toast" class="toast hidden"></div>
 
-  <script src="script.js"></script>
+ <script>
+    function showDiag(msg) {
+      const box = document.getElementById("login-error");
+      if (box) {
+        box.textContent = msg;
+        box.classList.remove("hidden");
+      }
+    }
+    window.addEventListener("error", (e) => {
+      showDiag("JS Error: " + e.message + " (line " + e.lineno + ")");
+    });
+    window.addEventListener("unhandledrejection", (e) => {
+      showDiag("Error: " + (e.reason?.message || e.reason));
+    });
+    if (typeof window.supabase === "undefined") {
+      showDiag("Supabase library failed to load (CDN blocked or offline).");
+    }
+  </script>
+  <script
+    src="script.js?v=2"
+    onerror="showDiag('Could not load script.js — check filename.')"
+  ></script>
+  <script>
+    window.addEventListener("load", () => {
+      if (typeof initSupabase === "undefined") {
+        showDiag("script.js stopped early — likely cut off or typo inside script.js.");
+      }
+    });
+  </script>
 </body>
 </html>
