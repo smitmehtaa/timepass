@@ -1,10 +1,5 @@
-// =========================================================
-// PASTE YOUR SUPABASE PROJECT URL & PUBLISHABLE KEY BELOW
-// (Never paste your Secret / service_role key here!)
-// =========================================================
-const SUPABASE_URL = "https://glfchipqawyzixhiehcr.supabase.co/";
-const SUPABASE_KEY = "sb_publishable_gdfNROGcUdLIDBrR2HTowA_TJB-7dt5";
-
+const SUPABASE_URL = "https://glfchipqawyzixhiehcr.supabase.co";
+const SUPABASE_KEY = "sb_publishable_zpWa9oGqPavhNz6YXrIA6Q_gvm0RV_o";
 const BUCKET_NAME = "product-images";
 
 let sb = null;
@@ -39,11 +34,13 @@ function formatINR(num) {
 }
 
 function slugify(str) {
-  return String(str || "")
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "") || "general";
+  return (
+    String(str || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "general"
+  );
 }
 
 function getPrivateData(item) {
@@ -64,12 +61,9 @@ function getImageUrl(imagePath) {
 // INITIALIZATION & AUTH
 // =========================================================
 function initSupabase() {
-  if (
-    !SUPABASE_URL.startsWith("https://") ||
-    SUPABASE_KEY.includes("PASTE_YOUR")
-  ) {
+  if (typeof window.supabase === "undefined") {
     $("login-error").textContent =
-      "Setup incomplete: Paste your Supabase Project URL and Publishable key at the top of script.js.";
+      "Supabase library failed to load. Check internet connection and refresh.";
     $("login-error").classList.remove("hidden");
     $("login-btn").disabled = true;
     return false;
@@ -142,10 +136,16 @@ async function loadInventory() {
 function populateCategoryFilter() {
   const select = $("category-filter");
   const prev = select.value;
-  const cats = [...new Set(allItems.map((i) => i.category).filter(Boolean))].sort();
+  const cats = [
+    ...new Set(allItems.map((i) => i.category).filter(Boolean)),
+  ].sort();
   select.innerHTML =
     `<option value="ALL">All Categories</option>` +
-    cats.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+    cats
+      .map(
+        (c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`
+      )
+      .join("");
   if (cats.includes(prev)) select.value = prev;
 }
 
@@ -361,7 +361,6 @@ async function saveItem(e) {
 
     let imagePath = $("edit-image-path").value || "";
 
-    // Upload newly compressed photo if picked
     if (pendingCompressedPhoto) {
       const filePath = `${slugify(category)}/${slugify(modelNo)}-${Date.now()}.${pendingCompressedPhoto.ext}`;
       const { error: upErr } = await sb.storage
@@ -447,12 +446,16 @@ async function quickAdjustStock(itemId, action) {
     .from("inventory_public")
     .update({ live_stock: newLive, updated_at: new Date().toISOString() })
     .eq("id", itemId);
-  const { error: e2 } = await sb
-    .from("inventory_private")
-    .upsert(
-      { item_id: itemId, po_qty: po, sales_qty: sales, draft_qty: draft, updated_at: new Date().toISOString() },
-      { onConflict: "item_id" }
-    );
+  const { error: e2 } = await sb.from("inventory_private").upsert(
+    {
+      item_id: itemId,
+      po_qty: po,
+      sales_qty: sales,
+      draft_qty: draft,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "item_id" }
+  );
 
   if (e1 || e2) {
     showToast("Update failed: " + (e1?.message || e2?.message), 3500);
@@ -565,7 +568,6 @@ async function importExcelFile(file) {
     const buffer = await file.arrayBuffer();
     const wb = XLSX.read(buffer, { type: "array" });
 
-    // Prefer "Purchase Price" tab if it exists, else first sheet
     const sheetName =
       wb.SheetNames.find((n) => n.toLowerCase().includes("purchase")) ||
       wb.SheetNames[0];
@@ -589,18 +591,252 @@ async function importExcelFile(file) {
 
     for (let idx = 0; idx < rows.length; idx++) {
       const r = rows[idx];
-      const modelNo = String(pick(r, ["model no", "model", "model number", "code"])).trim();
+      const modelNo = String(
+        pick(r, ["model no", "model", "model number", "code"])
+      ).trim();
       if (!modelNo) continue;
 
-      const category = String(pick(r, ["category", "type", "group"]) || "General").trim();
-      const variant = String(pick(r, ["variant", "variant note", "description", "finish"])).trim();
-      const vendor = String(pick(r, ["vendor", "vendor name", "party", "party name"])).trim();
-      const finalPrice = parseFloat(pick(r, ["final price", "sale price", "price"])) || 0;
-      const quotePrice = parseFloat(pick(r, ["quote price", "quote", "mrp"])) || 0;
-      const purchasePrice = parseFloat(pick(r, ["purchase price", "cost", "purchase rate"])) || 0;
-      const gstRaw = parseFloat(pick(r, ["purchase + 18% gst", "purchase price gst", "with gst", "gst price"]));
-      const purchaseGst = Number.isFinite(gstRaw) ? gstRaw : Number((purchasePrice * 1.18).toFixed(2));
+      const category = String(
+        pick(r, ["category", "type", "group"]) || "General"
+      ).trim();
+      const variant = String(
+        pick(r, ["variant", "variant note", "description", "finish"])
+      ).trim();
+      const vendor = String(
+        pick(r, ["vendor", "vendor name", "party", "party name"])
+      ).trim();
+      const finalPrice =
+        parseFloat(pick(r, ["final price", "sale price", "price"])) || 0;
+      const quotePrice =
+        parseFloat(pick(r, ["quote price", "quote", "mrp"])) || 0;
+      const purchasePrice =
+        parseFloat(pick(r, ["purchase price", "cost", "purchase rate"])) || 0;
+      const gstRaw = parseFloat(
+        pick(r, [
+          "purchase + 18% gst",
+          "purchase price gst",
+          "with gst",
+          "gst price",
+        ])
+      );
+      const purchaseGst = Number.isFinite(gstRaw)
+        ? gstRaw
+        : Number((purchasePrice * 1.18).toFixed(2));
 
       const po = parseInt(pick(r, ["po", "purchase order", "po qty"]), 10) || 0;
-      const sales = parseInt(pick(r, ["sales", "sale", "sales qty"]), 10) || 0;
-      const draft 
+      const sales =
+        parseInt(pick(r, ["sales", "sale", "sales qty"]), 10) || 0;
+      const draft = parseInt(pick(r, ["draft", "draft qty"]), 10) || 0;
+      const liveRaw = pick(r, ["live stock", "stock", "qty"]);
+      const liveStock =
+        liveRaw !== "" ? parseInt(liveRaw, 10) || 0 : po - sales - draft;
+      const notes = String(
+        pick(r, ["notes", "private notes", "remarks"])
+      ).trim();
+
+      let syncKey = `${slugify(category)}::${slugify(modelNo)}::${slugify(variant || vendor || "default")}`;
+      if (usedKeys.has(syncKey)) syncKey += `-${idx}`;
+      usedKeys.add(syncKey);
+
+      prepared.push({
+        pub: {
+          sync_key: syncKey,
+          model_no: modelNo,
+          category,
+          variant_note: variant,
+          live_stock: liveStock,
+          final_price: finalPrice,
+          updated_at: new Date().toISOString(),
+        },
+        priv: {
+          quote_price: quotePrice,
+          purchase_price: purchasePrice,
+          purchase_price_gst: purchaseGst,
+          vendor_name: vendor,
+          po_qty: po,
+          sales_qty: sales,
+          draft_qty: draft,
+          private_notes: notes,
+          updated_at: new Date().toISOString(),
+        },
+      });
+    }
+
+    if (!prepared.length) {
+      showToast("No valid Model No column found.", 4000);
+      return;
+    }
+
+    const { data: upsertedPub, error: pubErr } = await sb
+      .from("inventory_public")
+      .upsert(
+        prepared.map((x) => x.pub),
+        { onConflict: "sync_key" }
+      )
+      .select("id, sync_key");
+
+    if (pubErr) throw pubErr;
+
+    const idByKey = new Map(upsertedPub.map((row) => [row.sync_key, row.id]));
+    const privRows = prepared
+      .map((x) => ({ item_id: idByKey.get(x.pub.sync_key), ...x.priv }))
+      .filter((x) => x.item_id);
+
+    const { error: privErr } = await sb
+      .from("inventory_private")
+      .upsert(privRows, { onConflict: "item_id" });
+
+    if (privErr) throw privErr;
+
+    showToast(`Synced ${prepared.length} items from "${sheetName}"!`, 3500);
+    await loadInventory();
+  } catch (err) {
+    showToast("Import error: " + err.message, 4500);
+  }
+}
+
+function exportExcelBackup() {
+  if (!allItems.length) {
+    showToast("Nothing to export yet.");
+    return;
+  }
+  const rows = allItems.map((i) => {
+    const p = getPrivateData(i);
+    return {
+      "Model No": i.model_no,
+      Category: i.category,
+      Variant: i.variant_note,
+      "Live Stock": i.live_stock,
+      "Final Price": i.final_price,
+      "Quote Price": p.quote_price ?? 0,
+      "Purchase Price": p.purchase_price ?? 0,
+      "Purchase + 18% GST": p.purchase_price_gst ?? 0,
+      Vendor: p.vendor_name ?? "",
+      PO: p.po_qty ?? 0,
+      Sales: p.sales_qty ?? 0,
+      Draft: p.draft_qty ?? 0,
+      Notes: p.private_notes ?? "",
+    };
+  });
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Purchase Price");
+  XLSX.writeFile(
+    wb,
+    `Shop-Backup-${new Date().toISOString().slice(0, 10)}.xlsx`
+  );
+  showToast("Excel backup downloaded!");
+}
+
+// =========================================================
+// EVENT LISTENERS
+// =========================================================
+document.addEventListener("DOMContentLoaded", () => {
+  if (!initSupabase()) return;
+  checkSession();
+
+  $("login-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("login-error").textContent = "";
+    $("login-error").classList.add("hidden");
+    $("login-btn").disabled = true;
+    $("login-btn").textContent = "Signing in...";
+
+    const { data, error } = await sb.auth.signInWithPassword({
+      email: $("login-email").value.trim(),
+      password: $("login-password").value,
+    });
+
+    $("login-btn").disabled = false;
+    $("login-btn").textContent = "Sign In";
+
+    if (error) {
+      $("login-error").textContent = error.message;
+      $("login-error").classList.remove("hidden");
+      return;
+    }
+    await enterApp(data.user);
+  });
+
+  $("logout-btn").addEventListener("click", async () => {
+    await sb.auth.signOut();
+    showLogin();
+  });
+
+  $("refresh-btn").addEventListener("click", loadInventory);
+  $("search-input").addEventListener("input", renderInventory);
+  $("category-filter").addEventListener("change", renderInventory);
+
+  // Admin buttons
+  $("add-item-btn").addEventListener("click", () => openModal(null));
+  $("close-modal-btn").addEventListener("click", closeModal);
+  $("cancel-modal-btn").addEventListener("click", closeModal);
+  $("item-form").addEventListener("submit", saveItem);
+
+  $("sample-excel-btn").addEventListener("click", downloadSampleExcel);
+  $("export-excel-btn").addEventListener("click", exportExcelBackup);
+  $("import-excel-btn").addEventListener("click", () => $("excel-input").click());
+  $("excel-input").addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (file) importExcelFile(file);
+    e.target.value = "";
+  });
+
+  // Auto-calculate +18% GST and Live Stock inside form
+  $("f-purchase-price").addEventListener("input", () => {
+    const base = parseFloat($("f-purchase-price").value) || 0;
+    $("f-purchase-gst").value = base ? (base * 1.18).toFixed(2) : "";
+  });
+  ["f-po", "f-sales", "f-draft"].forEach((id) =>
+    $(id).addEventListener("input", updateLiveStockCalc)
+  );
+
+  // Photo picker with auto-compression
+  $("photo-input").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    $("compress-info").textContent = "Compressing photo...";
+    try {
+      const result = await compressImage(file);
+      pendingCompressedPhoto = result;
+      $("photo-preview").src = URL.createObjectURL(result.blob);
+      $("photo-preview").classList.remove("hidden");
+      $("compress-info").textContent = `Compressed: ${result.originalKB} KB → ${result.compressedKB} KB (.${result.ext})`;
+    } catch (err) {
+      $("compress-info").textContent = "Compression error: " + err.message;
+    }
+  });
+
+  // Card clicks (Admin buttons + Zoom image)
+  $("inventory-grid").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-action]");
+    if (btn) {
+      const id = btn.dataset.id;
+      const action = btn.dataset.action;
+      if (action === "edit") {
+        const item = allItems.find((i) => i.id === id);
+        if (item) openModal(item);
+      } else if (action === "delete") {
+        deleteItem(id);
+      } else if (action === "sale" || action === "po") {
+        quickAdjustStock(id, action);
+      }
+      return;
+    }
+
+    const imgWrap = e.target.closest(".card-img-wrap");
+    if (imgWrap && imgWrap.dataset.zoomUrl) {
+      $("lightbox-img").src = imgWrap.dataset.zoomUrl;
+      $("lightbox-caption").textContent = imgWrap.dataset.zoomTitle;
+      $("lightbox").classList.remove("hidden");
+    }
+  });
+
+  // Lightbox close
+  $("close-lightbox").addEventListener("click", () =>
+    $("lightbox").classList.add("hidden")
+  );
+  $("lightbox").addEventListener("click", (e) => {
+    if (e.target === $("lightbox")) $("lightbox").classList.add("hidden");
+  });
+});
